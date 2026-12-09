@@ -1,6 +1,13 @@
 package cz.nebezpecnelatky.data.seed
 
 import cz.nebezpecnelatky.data.SubstanceEntity
+import cz.nebezpecnelatky.data.Verification
+
+/** Verze a datum přibalené datové sady. Při změně dat zvyšte VERSION. */
+object DatasetInfo {
+    const val VERSION = 2
+    const val DATE = "2026-12-09"
+}
 
 /**
  * Seznam látek s přiřazením UN čísla, Kemlerova kódu, třídy ADR a výstražných značek
@@ -10,9 +17,9 @@ import cz.nebezpecnelatky.data.SubstanceEntity
  * vydáním ADR v době vzniku projektu. Před jakýmkoli reálným použitím je nutné každý
  * záznam ověřit proti aktuálnímu ADR (a bezpečnostnímu listu konkrétního produktu).
  *
- * Pole [SubstanceEntity.extinguishing] je záměrně u všech látek null: způsob hašení
- * závisí na konkrétním produktu a jeho bezpečnostním listu a aplikace ho nevymýšlí.
- * Doplňuje se pouze tehdy, je-li k dispozici ověřený zdroj.
+ * Údaje o požární ochraně (suitable/unsuitable/fireHazards/…) jsou null, dokud nejsou
+ * převzaty z dohledatelného zdroje; UI pak zobrazí upozornění o nedostupných údajích.
+ * Zatím je takto doplněn pouze aceton (CAMEO Chemicals / ERG 2024, kontrola 2026-12-08).
  *
  * Kemlerův kód 33 odpovídá hořlavým kapalinám skupiny obalu I/II, kód 30 skupině III;
  * u látek, které se vyskytují v obou skupinách, jsou proto uvedeny dva záznamy (nejednoznačnost).
@@ -23,7 +30,30 @@ object SubstanceSeed {
         info: String? = null
     ) = SubstanceEntity(
         unNumber = un, kemler = kemler, nameCs = cs, nameEn = en, adrClass = cls,
-        labels = labels, info = info, extinguishing = null
+        labels = labels, info = info
+    )
+
+    /** Pilotní ověřený záznam: acetonu odpovídá CAS 67-64-1, UN 1090 (CAMEO Chemicals, chemical/8). */
+    private val acetone = s(1090, "33", "Aceton", "Acetone", "3", "3").copy(
+        casNumber = "67-64-1",
+        info = "Dobře rozpustný ve vodě. Prudce reaguje s kyselinou dusičnou; exotermní reakce s aldehydy. " +
+            "Překlad z CAMEO Chemicals (volný).",
+        suitableExtinguishers = "Malý požár: suchý hasicí prášek, CO₂, vodní tříšť (mlha) nebo pěna odolná alkoholu.\n" +
+            "Velký požár: vodní tříšť, vodní mlha nebo pěna odolná alkoholu.",
+        unsuitableExtinguishers = "Plný (kompaktní) proud vody nesměrovat na látku. " +
+            "Zdroj uvádí, že u produktů s velmi nízkým bodem vzplanutí může být vodní tříšť málo účinná.",
+        fireHazards = "Páry se snadno zapalují teplem, jiskrou nebo plamenem, tvoří se vzduchem výbušné směsi " +
+            "a mohou se šířit ke zdroji zapálení. Páry jsou těžší než vzduch a hromadí se v nízko položených " +
+            "a uzavřených místech. Při zahřátí mohou nádoby explodovat; odtok do kanalizace může způsobit " +
+            "nebezpečí požáru nebo výbuchu.",
+        protection = null,
+        fireNotes = "Požár cisterny nebo nádrže: hasit z maximální vzdálenosti, nádoby chladit vodou; " +
+            "ustoupit, pokud nádrž zvuky odpouští nebo mění barvu. " +
+            "Chybí údaje o osobních ochranných prostředcích a o rozdílu mezi požárem látky a požárem v okolí – " +
+            "doplnit z bezpečnostního listu (oddíl 5 a 8).",
+        sources = "CAMEO Chemicals (NOAA) – Acetone|https://cameochemicals.noaa.gov/chemical/8",
+        verification = Verification.INCOMPLETE,
+        lastChecked = "2026-12-08"
     )
 
     private const val PG_NOTE =
@@ -52,7 +82,7 @@ object SubstanceSeed {
         s(1076, "268", "Fosgen", "Phosgene", "2", "2.3,8"),
         s(1079, "268", "Oxid siřičitý", "Sulphur dioxide", "2", "2.3,8"),
         s(1086, "239", "Vinylchlorid stabilizovaný", "Vinyl chloride, stabilized", "2", "2.1"),
-        s(1090, "33", "Aceton", "Acetone", "3", "3"),
+        acetone,
         s(1114, "33", "Benzen", "Benzene", "3", "3"),
         s(1170, "33", "Ethanol (ethylalkohol)", "Ethanol", "3", "3", PG_NOTE),
         s(1170, "30", "Ethanol (ethylalkohol)", "Ethanol", "3", "3", PG_NOTE),

@@ -11,7 +11,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-data class SubstanceView(val substance: SubstanceEntity, val signs: List<SignEntity>)
+data class SubstanceView(
+    val substance: SubstanceEntity,
+    val signs: List<SignEntity>,
+    val ghsSigns: List<SignEntity>
+)
 
 sealed interface SearchUiState {
     data object Idle : SearchUiState
@@ -24,6 +28,9 @@ sealed interface SearchUiState {
 
 class SearchViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(app)
+
+    /** Datum poslední aktualizace lokální databáze. */
+    val datasetDate: String get() = repo.datasetDate
 
     val un = MutableStateFlow("")
     val kemler = MutableStateFlow("")
@@ -73,7 +80,12 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
                 is LookupResult.Found -> {
                     val views = r.items.map { s ->
                         val codes = s.labels.split(',').filter { it.isNotBlank() }.map { "ADR-$it" }
-                        SubstanceView(s, repo.signsByCodes(codes).sortedBy { codes.indexOf(it.code) })
+                        val ghs = s.ghsCodes?.split(',')?.map { it.trim() }?.filter { it.isNotBlank() }.orEmpty()
+                        SubstanceView(
+                            s,
+                            repo.signsByCodes(codes).sortedBy { codes.indexOf(it.code) },
+                            repo.signsByCodes(ghs).sortedBy { ghs.indexOf(it.code) }
+                        )
                     }
                     val notice = buildList {
                         if (!r.kemlerWasChecked) add("Kemlerův kód nebyl zadán – nebyla ověřena shoda s UN číslem.")

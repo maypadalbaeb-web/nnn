@@ -3,6 +3,7 @@ package cz.nebezpecnelatky.data
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -37,6 +38,12 @@ interface SubstanceDao {
     @Query("DELETE FROM substances")
     suspend fun deleteAll()
 
+    @Query("SELECT * FROM substances WHERE unNumber = :un AND kemler = :kemler LIMIT 1")
+    suspend fun byUnAndKemler(un: Int, kemler: String): SubstanceEntity?
+
     @Insert
     suspend fun insertAll(items: List<SubstanceEntity>)
+
+    @Update
+    suspend fun update(item: SubstanceEntity)
 }

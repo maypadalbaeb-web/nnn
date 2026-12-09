@@ -1,5 +1,6 @@
 package cz.nebezpecnelatky.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,15 +28,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.nebezpecnelatky.data.SubstanceEntity
+import cz.nebezpecnelatky.data.Verification
 import cz.nebezpecnelatky.domain.AdrClasses
 import cz.nebezpecnelatky.domain.Kemler
+import cz.nebezpecnelatky.ui.components.DisclaimerCard
+import cz.nebezpecnelatky.ui.components.NO_DATA_TEXT
 import cz.nebezpecnelatky.ui.components.SignIcon
+import cz.nebezpecnelatky.ui.components.SubstancePhoto
 import cz.nebezpecnelatky.ui.viewmodel.SearchUiState
 import cz.nebezpecnelatky.ui.viewmodel.SearchViewModel
 import cz.nebezpecnelatky.ui.viewmodel.SubstanceView
@@ -57,6 +64,8 @@ fun SearchScreen(vm: SearchViewModel = viewModel()) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Vyhledávání látek", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+
+        DisclaimerCard()
 
         OutlinedTextField(
             value = un,
@@ -120,6 +129,12 @@ fun SearchScreen(vm: SearchViewModel = viewModel()) {
                 s.items.forEach { SubstanceResult(it) }
             }
         }
+
+        Text(
+            "Databáze: poslední aktualizace ${vm.datasetDate} • funguje offline • neúplný výčet látek",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -131,10 +146,12 @@ private fun SubstanceResult(view: SubstanceView) {
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Block("Látka") {
+            SubstancePhoto(s)
             Text(s.nameCs, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(s.nameEn, color = MaterialTheme.colorScheme.onSurfaceVariant)
             KeyValue("UN číslo", s.unNumber.toString())
             KeyValue("Kemlerův kód", s.kemler)
+            KeyValue("CAS číslo", s.casNumber ?: "nedostupné")
             KeyValue("Třída ADR", cls.name)
         }
         Block("Hlavní druh nebezpečí", accent = true) {
@@ -145,43 +162,85 @@ private fun SubstanceResult(view: SubstanceView) {
             Block("Doplňující informace") { Text(s.info) }
         }
         Block("Bezpečnostní značky") {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                view.signs.forEach { sign ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 96.dp)) {
-                        SignIcon(sign.code, 80.dp)
-                        Text(
-                            sign.international.substringBefore(" – "),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
+            Text("Značky ADR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SignRow(view.signs)
+            Text("Piktogramy GHS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (view.ghsSigns.isEmpty()) Text(NO_DATA_TEXT) else SignRow(view.ghsSigns)
         }
-        Block("Hašení") {
-            if (s.extinguishing.isNullOrBlank()) {
+
+        FireSection("Vhodná hasiva", s.suitableExtinguishers)
+        FireSection("Nevhodná hasiva", s.unsuitableExtinguishers, accent = true)
+        FireSection("Zvláštní nebezpečí při požáru", s.fireHazards, accent = true)
+        FireSection("Ochranná opatření pro zasahující", s.protection)
+        FireSection("Další pokyny", s.fireNotes)
+        if (kemler.reactsWithWater) {
+            Block("Reakce s vodou", accent = true) {
                 Text(
-                    "Ověřený údaj o hašení této látky není v aplikaci k dispozici. Aplikace způsob hašení " +
-                        "nedoplňuje bez ověřeného zdroje. Postupujte podle bezpečnostního listu konkrétního " +
-                        "výrobku, písemných pokynů podle ADR a pokynů velitele zásahu.",
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            } else {
-                Text(s.extinguishing)
-            }
-            if (kemler.reactsWithWater) {
-                Text(
-                    "Vyplývá z kódu: písmeno X = látka nebezpečně reaguje s vodou. Vodu nepoužívat bez souhlasu odborníka.",
-                    color = MaterialTheme.colorScheme.error,
-                    fontWeight = FontWeight.SemiBold
+                    "Vyplývá z Kemlerova kódu: písmeno X = látka nebezpečně reaguje s vodou. " +
+                        "Vodu nepoužívat bez souhlasu odborníka."
                 )
             }
         }
-        Block("Upozornění pro zasahující osoby") {
-            Text("• Informace v aplikaci jsou orientační a nenahrazují oficiální dokumentaci pro zásah (písemné pokyny ADR, bezpečnostní list).")
-            Text("• Při nehodě volejte tísňovou linku 112 nebo 150 a sdělte UN číslo a kód z oranžové tabule.")
-            Text("• Záznam v databázi aplikace je třeba před odborným použitím ověřit proti aktuálnímu vydání ADR.")
+
+        SourcesBlock(s)
+        DisclaimerCard()
+    }
+}
+
+@Composable
+private fun SignRow(signs: List<cz.nebezpecnelatky.data.SignEntity>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        signs.forEach { sign ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 96.dp)) {
+                SignIcon(sign.code, 80.dp)
+                Text(
+                    sign.international.substringBefore(" – "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun FireSection(title: String, text: String?, accent: Boolean = false) {
+    Block(title, accent = accent && !text.isNullOrBlank()) {
+        if (text.isNullOrBlank()) Text(NO_DATA_TEXT, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else Text(text)
+    }
+}
+
+@Composable
+private fun SourcesBlock(s: SubstanceEntity) {
+    val uri = LocalUriHandler.current
+    Block("Zdroje a ověření") {
+        Text(
+            "Stav: ${Verification.label(s.verification)}",
+            fontWeight = FontWeight.SemiBold,
+            color = if (s.verification == Verification.VERIFIED) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.error
+        )
+        KeyValue("Poslední kontrola údajů", s.lastChecked ?: "neprovedena")
+        val links = s.sources?.lines()?.filter { it.contains('|') }.orEmpty()
+        if (links.isEmpty()) {
+            Text("Zdroj: žádný ověřený zdroj není u tohoto záznamu uveden. $NO_DATA_TEXT")
+        }
+        links.forEach { line ->
+            val title = line.substringBefore('|')
+            val url = line.substringAfter('|')
+            Text(
+                title + " ↗",
+                color = MaterialTheme.colorScheme.primary,
+                textDecoration = TextDecoration.Underline,
+                modifier = Modifier.clickable { runCatching { uri.openUri(url) } }
+            )
+        }
+        Text(
+            "Odkazy se otevírají v prohlížeči (vyžadují internet); údaje samotné jsou uloženy offline.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

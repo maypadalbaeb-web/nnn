@@ -81,11 +81,12 @@ fun SignDetailScreen(code: String, onBack: () -> Unit, vm: SignDetailViewModel =
                 InfoBlock("Kde se s ní setkáme", s.whereFound)
                 InfoBlock("Bezpečnostní opatření", s.precautions)
                 Text(
-                    "Obecné informace. Závazná je vždy etiketa výrobku, bezpečnostní list a oficiální pokyny. " +
-                        "Grafika značek je schematická.",
+                    "Texty o značkách jsou obecné a zatím bez odkazů na zdroje. Grafika značek je schematická " +
+                        "(nejde o oficiální symboly UNECE).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                cz.nebezpecnelatky.ui.components.DisclaimerCard()
             }
         }
     }
