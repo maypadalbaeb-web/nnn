@@ -311,8 +311,6 @@ private fun DrawScope.drawArrows() {
 }
 
 private fun DrawScope.drawNfpa() {
-
-private fun DrawScope.drawNfpa() {
     val s = size.minDimension
     val c = Offset(s / 2, s / 2)
 
