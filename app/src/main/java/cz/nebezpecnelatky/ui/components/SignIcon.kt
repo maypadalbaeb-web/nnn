@@ -313,9 +313,15 @@ private fun DrawScope.drawArrows() {
 private fun DrawScope.drawNfpa() {
     val s = size.minDimension
     val c = Offset(s / 2, s / 2)
-    fun quad(vararg pts: Offset): Path = Path().apply {
-        moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) }; close()
-    }
+
+fun quad(a: Offset, b: Offset, c: Offset, d: Offset): Path = Path().apply {
+    moveTo(a.x, a.y)
+    lineTo(b.x, b.y)
+    lineTo(c.x, c.y)
+    lineTo(d.x, d.y)
+    close()
+}
+
     val t = Offset(s / 2, 0f); val r = Offset(s, s / 2); val b = Offset(s / 2, s); val l = Offset(0f, s / 2)
     val tr = Offset(s * 0.75f, s * 0.25f); val br = Offset(s * 0.75f, s * 0.75f)
     val bl = Offset(s * 0.25f, s * 0.75f); val tl = Offset(s * 0.25f, s * 0.25f)
